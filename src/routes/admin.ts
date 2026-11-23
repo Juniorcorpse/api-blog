@@ -8,5 +8,5 @@ export const admRouters = Router();
 admRouters.post('/post', privateRoute, upload.single('cover'), adminController.create);
 //admRouters.get('/posts', adminController.all);
 //admRouters.get('/posts/:slug', adminController.post);
-//admRouters.put('/posts/:slug', adminController.edit);
+admRouters.put('/posts/:slug', privateRoute, upload.single('cover'), adminController.edit);
 //admRouters.delete('/posts/:slug', adminController.delete);
