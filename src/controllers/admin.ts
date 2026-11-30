@@ -6,6 +6,17 @@ import { getUserById } from "../services/user";
 import { coverToUrl } from "../util/helps";
 import slug from "slug";
 
+export const all = async (req: ExtendedRequest, res: Response) => {
+    let page = 1;
+    if(req.query.page){
+        page = parseInt(req.query.page as string);
+        if(page <=0){
+            res.status(404).json({error: 'Página inexistente!'});
+            return;
+        }
+    }
+}
+
 export const create = async (req: ExtendedRequest, res: Response) => {
     if (!req.user) return;
     const schema = z.object({
@@ -54,10 +65,6 @@ export const create = async (req: ExtendedRequest, res: Response) => {
 }
 
 export const post: RequestHandler = async (req, res) => {
-
-}
-
-export const all: RequestHandler = async (req, res) => {
 
 }
 
