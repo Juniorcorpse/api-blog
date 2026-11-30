@@ -1,31 +1,31 @@
 import { RequestHandler, Response } from "express";
 import { ExtendedRequest } from "../types/estended-request";
 import z, { safeParse } from "zod";
-import { createPost, createPostSlug, getPostBySlug, handleCover } from "../services/post";
+import { createPost, createPostSlug, deleteCover, deletPost, getPostBySlug, handleCover, updatePost } from "../services/post";
 import { getUserById } from "../services/user";
-import {coverToUrl} from "../util/helps";
+import { coverToUrl } from "../util/helps";
 import slug from "slug";
 
-export const create = async (req:ExtendedRequest, res:Response) =>{
-    if(!req.user) return;
+export const create = async (req: ExtendedRequest, res: Response) => {
+    if (!req.user) return;
     const schema = z.object({
         title: z.string(),
         tags: z.string(),
         body: z.string()
     });
     const data = schema.safeParse(req.body);
-    if(!data.success){
-        res.status(401).json({error: z.flattenError(data.error).fieldErrors});
+    if (!data.success) {
+        res.status(401).json({ error: z.flattenError(data.error).fieldErrors });
         return;
     }
-    if(!req.file){
-       return res.json({error: 'Sem arquivo!'});        
+    if (!req.file) {
+        return res.json({ error: 'Sem arquivo!' });
     }
 
     //lidar com o aquivio
     const coverName = await handleCover(req.file);
-    if(!coverName){
-        res.json({error:'Imagem não permitida/invalida'});
+    if (!coverName) {
+        res.json({ error: 'Imagem não permitida/invalida' });
         return;
     }
     //criar o slug do post
@@ -49,20 +49,20 @@ export const create = async (req:ExtendedRequest, res:Response) =>{
         createdAt: newPost.createdAt,
         cover: coverToUrl(newPost.cover),
         tags: newPost.tags,
-        authorName: author?.name  
+        authorName: author?.name
     });
 }
 
-export const post: RequestHandler = async (req, res) =>{
-    
+export const post: RequestHandler = async (req, res) => {
+
 }
 
-export const all: RequestHandler = async (req, res) =>{
-    
+export const all: RequestHandler = async (req, res) => {
+
 }
 
-export const edit = async (req:ExtendedRequest, res:Response) =>{
-    const {slug} = req.params;
+export const edit = async (req: ExtendedRequest, res: Response) => {
+    const { slug } = req.params;
     const schema = z.object({
         status: z.enum(['PUBLISHED', 'DRAFT']).optional(),
         title: z.string().optional(),
@@ -70,8 +70,8 @@ export const edit = async (req:ExtendedRequest, res:Response) =>{
         body: z.string().optional(),
     });
     const data = schema.safeParse(req.body);
-    if(!data.success){
-        res.status(401).json({error: z.flattenError(data.error).fieldErrors});
+    if (!data.success) {
+        res.status(401).json({ error: z.flattenError(data.error).fieldErrors });
         return;
     }
     if (typeof slug !== "string") {
@@ -80,15 +80,63 @@ export const edit = async (req:ExtendedRequest, res:Response) =>{
     }
 
     const post = await getPostBySlug(slug);
-    if(!post){
-        res.json({ error: 'Post inexistene!'});
+    if (!post) {
+        res.json({ error: 'Post inexistene!' });
         return
     }
     let coverName: string | false = false;
-    if(req.file){
-        coverName = await handleCover(req.file);
+    if (req.file) {
+        coverName = await handleCover(req.file, post.cover);
+        if (!coverName) {
+            res.json({ error: 'Imagem não permitida/invalida' });
+            return;
+        }
     }
 
     //atualiza o post
+    const updatedPost = await updatePost(slug, {
+        updatedAt: new Date(),
+        status: data.data.status ?? undefined,
+        title: data.data.title ?? undefined,
+        tags: data.data.tags ?? undefined,
+        body: data.data.body ?? undefined,
+        cover: coverName ? coverName : undefined
+    });
+    if (!updatedPost) {
+        res.status(404).json({ error: 'Post inexistente!' });
+        return;
+    }
+    const author = await getUserById(updatedPost.authorId);
+
+    res.status(201).json({
+        id: updatedPost.id,
+        status: updatedPost.status,
+        slug: updatedPost.slug,
+        title: updatedPost.title,
+        updatedAt: updatedPost.updatedAt,
+        cover: coverToUrl(updatedPost.cover),
+        tags: updatedPost.tags,
+        authorName: author?.name
+    });
+}
+
+export const delPost = async (req: ExtendedRequest, res: Response) => {
+    const { slug } = req.params;
+
+    if (typeof slug !== "string") {
+        res.status(400).json({ error: "Slug inválido" });
+        return;
+    }
+
+    const post = await getPostBySlug(slug);
+    if (!post) {
+        res.json({ error: 'Post inexitente!' });
+        return;
+    }
+
+    await deletPost(slug);
+    await deleteCover(post.cover);
+    res.json({error:null});
+
 
 }

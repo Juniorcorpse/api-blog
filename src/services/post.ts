@@ -1,8 +1,10 @@
 import { v4 } from "uuid";
 import fs from 'fs/promises';
+import path from "path";
 import slug from "slug";
 import { db } from "../prisma/db";
 import { CreatePostProps } from "../types/post-props";
+import type { Models } from "../prisma/contract";
 
 export const getPostBySlug = async (slug: string) =>{
     const post = await db.orm.public.Post
@@ -10,13 +12,34 @@ export const getPostBySlug = async (slug: string) =>{
     .include("author")
     .first();
 
-  return post?.author.name;
+  return post;
 }
-export const handleCover = async (file: Express.Multer.File)=>{
+
+export const deleteCover = async (coverName: string) => {
+    const coversDirectory = path.resolve("public/images/covers");
+    const coverPath = path.resolve(coversDirectory, coverName);
+
+    if (path.dirname(coverPath) !== coversDirectory) {
+        throw new Error("Nome de arquivo de capa inválido");
+    }
+
+    try {
+        await fs.unlink(coverPath);
+    } catch (error) {
+        if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+            return;
+        }
+        throw error;
+    }
+};
+export const handleCover = async (file: Express.Multer.File, oldCoverName?: string) => {
     const allowed = ['image/jpeg', 'image/jpg', 'image/png'];
     
     //se o mimetype de file estaincluso no array allowed que contem o tipos permitidos
     if(allowed.includes(file.mimetype)){
+        if (oldCoverName) {
+            await deleteCover(oldCoverName);
+        }
         //novo name do aquivo
         const coverName = `${v4()}.jpg`;
         try {
@@ -24,6 +47,7 @@ export const handleCover = async (file: Express.Multer.File)=>{
                 file.path,//arquivo original da pasta tmp
                 `./public/images/covers/${coverName}`//para onde sera movido com novo name
             );
+            /* await fs.unlink(file.path); */
         } catch (error) {
             return false;
         }
@@ -48,4 +72,16 @@ export const createPostSlug = async (title: string)=>{
 
 export const createPost = async (data: CreatePostProps) =>{
     return await db.orm.public.Post.create(data);
+}
+
+type PostUpdateData = Partial<
+  Pick<Models.public_Post, "title" | "body" | "cover" | "tags" | "status" | "updatedAt" | "authorId">
+>;
+
+export const updatePost = async (slug: string, data: PostUpdateData) => {
+  return await db.orm.public.Post.where({slug}).update(data);
+};
+
+export const deletPost = async (slug: string) =>{
+    return await db.orm.public.Post.where({slug}).delete();
 }
