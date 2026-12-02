@@ -6,13 +6,25 @@ import { db } from "../prisma/db";
 import { CreatePostProps } from "../types/post-props";
 import type { Models } from "../prisma/contract";
 
-export const getPostBySlug = async (slug: string) =>{
+export const getPostBySlug = async (slug: string) => {
     const post = await db.orm.public.Post
-    .where({slug})
-    .include("author")
-    .first();
+        .where({ slug })
+        .include("author")
+        .first();
 
-  return post;
+    return post;
+}
+
+export const allPosts = async (page: number) => {
+    let perPage = 2;
+    if (page <= 0) return [];
+    const posts = await db.orm.public.Post
+        .include("author")
+        .orderBy((p) => p.createdAt.desc()).limit(perPage)
+        .offset((page - 1) * perPage)
+        .all();
+
+    return posts;
 }
 
 export const deleteCover = async (coverName: string) => {
@@ -34,9 +46,9 @@ export const deleteCover = async (coverName: string) => {
 };
 export const handleCover = async (file: Express.Multer.File, oldCoverName?: string) => {
     const allowed = ['image/jpeg', 'image/jpg', 'image/png'];
-    
+
     //se o mimetype de file estaincluso no array allowed que contem o tipos permitidos
-    if(allowed.includes(file.mimetype)){
+    if (allowed.includes(file.mimetype)) {
         if (oldCoverName) {
             await deleteCover(oldCoverName);
         }
@@ -57,12 +69,12 @@ export const handleCover = async (file: Express.Multer.File, oldCoverName?: stri
 }
 
 //@auautho: @Juniorcorpse
-export const createPostSlug = async (title: string)=>{
-    let newSlug = slug(title);    
-    let postCount =1;
+export const createPostSlug = async (title: string) => {
+    let newSlug = slug(title);
+    let postCount = 1;
     /* Se getPostBySlug(newSlug) encontrar um post,
     o resultado é verdadeiro e o loop tenta outro slug. */
-    while(await getPostBySlug(newSlug)){        
+    while (await getPostBySlug(newSlug)) {
         newSlug = slug(`${title} ${++postCount}`);
     }
     /* Se não encontrar, o resultado é falso, o loop não
@@ -70,18 +82,18 @@ export const createPostSlug = async (title: string)=>{
     return newSlug;
 }
 
-export const createPost = async (data: CreatePostProps) =>{
+export const createPost = async (data: CreatePostProps) => {
     return await db.orm.public.Post.create(data);
 }
 
 type PostUpdateData = Partial<
-  Pick<Models.public_Post, "title" | "body" | "cover" | "tags" | "status" | "updatedAt" | "authorId">
+    Pick<Models.public_Post, "title" | "body" | "cover" | "tags" | "status" | "updatedAt" | "authorId">
 >;
 
 export const updatePost = async (slug: string, data: PostUpdateData) => {
-  return await db.orm.public.Post.where({slug}).update(data);
+    return await db.orm.public.Post.where({ slug }).update(data);
 };
 
-export const deletPost = async (slug: string) =>{
-    return await db.orm.public.Post.where({slug}).delete();
+export const deletPost = async (slug: string) => {
+    return await db.orm.public.Post.where({ slug }).delete();
 }
