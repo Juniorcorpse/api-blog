@@ -36,7 +36,7 @@ export const postsWithTag = async (slug: string) => {
 
     return posts;
 }
-
+//pegar posts publicados
 export const published = async (page: number) => {
     let perPage = 4;
     if (page <= 0) return [];
