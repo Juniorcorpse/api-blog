@@ -7,6 +7,6 @@ mainRouters.get('/ping', (req, res) => {
   res.json({ message: 'Hello, World!' });
 });
 
-//mainRouters.get('/posts', mainController.all);
-//mainRouters.get('/posts/:slug', mainController.post);
-//mainRouters.get('/posts/:slug/related', mainController.related);
+mainRouters.get('/posts', mainController.all);
+mainRouters.get('/posts/:slug', mainController.post);
+mainRouters.get('/posts/:slug/related', mainController.related);

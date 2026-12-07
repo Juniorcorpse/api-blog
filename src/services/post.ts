@@ -5,6 +5,7 @@ import slug from "slug";
 import { db } from "../prisma/db";
 import { CreatePostProps } from "../types/post-props";
 import type { Models } from "../prisma/contract";
+import { not, or } from "@prisma/orm-postgres/orm-client";
 
 export const getPostBySlug = async (slug: string) => {
     const post = await db.orm.public.Post
@@ -13,6 +14,39 @@ export const getPostBySlug = async (slug: string) => {
         .first();
 
     return post;
+}
+
+//pegar posts com as mesmas tags do post com slug fornecido
+export const postsWithTag = async (slug: string) => {
+    let perPage = 4;
+    
+    const post = await db.orm.public.Post
+        .where({ slug })
+        .first();
+    if (!post) return [];
+    const tags = post.tags.split(',');
+    if (tags.length === 0) return [];
+
+    const posts = await db.orm.public.Post
+        .include("author").where({ status: "PUBLISHED" })
+        .where((p) => not(p.slug.eq(slug)))
+        .where((p) => or(...tags.map((term) => p.tags.ilike(`%${term}%`))))
+        .orderBy((p) => p.createdAt.desc()).limit(perPage)
+        .all();
+
+    return posts;
+}
+
+export const published = async (page: number) => {
+    let perPage = 4;
+    if (page <= 0) return [];
+    const posts = await db.orm.public.Post
+        .include("author").where({ status: "PUBLISHED" })
+        .orderBy((p) => p.createdAt.desc()).limit(perPage)
+        .offset((page - 1) * perPage)
+        .all();
+
+    return posts;
 }
 
 export const allPosts = async (page: number) => {
